@@ -191,6 +191,7 @@ local function apply_gem_interactions(b, tokens, events, tick)
       local second = sideways and "east" or "south"
       pending_spawns[#pending_spawns + 1] = { t.x, t.y, first, half, t.color, t.owner }
       pending_spawns[#pending_spawns + 1] = { t.x, t.y, second, half, t.color, t.owner }
+      -- the parent beam is consumed either way
     else
       t.color = LENS_COLOR[b.gems[t.y][t.x].kind]
       events[#events + 1] = { tick = tick, type = "tint", x = t.x, y = t.y, color = t.color }
