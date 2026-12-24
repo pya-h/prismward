@@ -85,13 +85,15 @@ end
 
 do -- a living crystal emits one intensity-1 beam; an empty edge row fizzles it
   local b = board_with({ { x = 3, y = 4 } })
+  local far = crystal(b, 3, 0)
+  local far_hp = far.hp
   local events = beams.resolve(b, 1)
   local fire = find(events, function(ev)
     return ev.type == "fire"
   end)
   check("crystal fires a beam", fire ~= nil and fire.intensity == 1)
   check("beam fizzles at the far edge", find(events, is("fizzle")) ~= nil)
-  check("no crystal was damaged", crystal(b, 3, 0).hp == board.MAX_CRYSTAL_HP)
+  check("no crystal was damaged", far.hp == far_hp)
 end
 
 do -- slash mirror bends north -> east
@@ -131,7 +133,31 @@ do -- prism splits one beam into two perpendicular halves
   board.place(b, "dawn", 3, 2, "prism")
   local events = beams.resolve(b, 1)
   check("prism splits the beam", find(events, is("split")) ~= nil)
+  check("split halves travel apart", find(events, function(ev)
+    return ev.type == "step" and #ev.tokens >= 2
+  end) ~= nil)
   check("split consumes the beam, nothing hits a crystal", count(events, is("hit")) == 0)
+end
+
+do -- beam ids stay unique within a tick even when a token died earlier
+  -- a blocked beam shrinks the token list, so split halves must not reuse ids
+  local b = board_with({ { x = 1, y = 4 }, { x = 3, y = 4 } })
+  board.place(b, "dawn", 1, 2, "bulwark")
+  board.place(b, "dawn", 3, 2, "prism")
+  local events = beams.resolve(b, 1)
+  local unique = true
+  for _, ev in ipairs(events) do
+    if ev.type == "step" then
+      local seen = {}
+      for _, t in ipairs(ev.tokens) do
+        if seen[t.id] then
+          unique = false
+        end
+        seen[t.id] = true
+      end
+    end
+  end
+  check("beam ids stay unique within a tick", unique)
 end
 
 do -- bulwark stops any beam that enters it
@@ -266,8 +292,9 @@ local function simulate_game(seed, difficulty)
   local guard = 0
   while not g.winner and guard < 200 do
     guard = guard + 1
-    ai.take_turn(g, g.turn, difficulty, rng_fn)
-    game.end_turn(g)
+    game.play_turn(g, function(match, owner)
+      ai.take_turn(match, owner, difficulty, rng_fn)
+    end)
   end
   return g, guard
 end

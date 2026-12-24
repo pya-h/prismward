@@ -47,6 +47,17 @@ local function cell_key(x, y)
   return y * board.COLS + x
 end
 
+-- ids stay unique among live tokens so the ui can follow one beam across ticks
+local function fresh_id(tokens)
+  local highest = 0
+  for _, t in ipairs(tokens) do
+    if t.id > highest then
+      highest = t.id
+    end
+  end
+  return highest + 1
+end
+
 local function clash_power(token)
   local power = token.intensity
   if token.color == "ruby" then
@@ -88,7 +99,7 @@ local function spawn_emitters(b, tokens, events)
       events[#events + 1] = { tick = 0, type = "fizzle", x = x, y = y }
       return
     end
-    local id = #tokens + 1
+    local id = fresh_id(tokens)
     tokens[#tokens + 1] = {
       id = id,
       x = x,
@@ -211,7 +222,7 @@ local function apply_gem_interactions(b, tokens, events, tick)
   for _, spawn in ipairs(pending_spawns) do
     if #next_tokens < beams.MAX_TOKENS then
       next_tokens[#next_tokens + 1] = {
-        id = #next_tokens + 1,
+        id = fresh_id(next_tokens),
         x = spawn[1],
         y = spawn[2],
         dir = spawn[3],
@@ -251,7 +262,10 @@ local function resolve_clashes(tokens, events, tick)
         local hit = false
         for j = i + 1, #list do
           local a, other = list[i], list[j]
-          if not a.dead and not other.dead and other.dir == OPPOSITE[a.dir] then
+          -- only opposing fields clash: a side's own beams cross freely, so a
+          -- mirror chain can route through itself and a prism's halves escape
+          local opposed = other.owner ~= a.owner and other.dir == OPPOSITE[a.dir]
+          if not a.dead and not other.dead and opposed then
             local pa, pb = clash_power(a), clash_power(other)
             if pa > pb then
               other.dead = true
@@ -268,7 +282,8 @@ local function resolve_clashes(tokens, events, tick)
               type = "clash",
               x = a.x,
               y = a.y,
-              annihilated = a.dead and other.dead,
+              -- a survivor's `dead` is nil, and `nil and true` is nil, not false
+              annihilated = a.dead == true and other.dead == true,
             }
             hit = true
             break
