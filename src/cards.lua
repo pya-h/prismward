@@ -60,25 +60,27 @@ cards.KINDS = {
   },
 }
 
--- 26 cards, weighted toward cheap routing so early turns stay playable
+-- 26 cards, weighted toward cheap routing so early turns stay playable.
+-- listed as an array because pairs() order over string keys varies between
+-- runs, and a seeded game must rebuild the same deck every time
 local DECK_RECIPE = {
-  mirror_slash = 4,
-  mirror_back = 4,
-  bulwark = 3,
-  lens_ruby = 3,
-  lens_sapphire = 2,
-  lens_emerald = 2,
-  amplifier = 3,
-  prism = 3,
-  sunstone = 2,
+  { kind = "mirror_slash", count = 4 },
+  { kind = "mirror_back", count = 4 },
+  { kind = "bulwark", count = 3 },
+  { kind = "lens_ruby", count = 3 },
+  { kind = "lens_sapphire", count = 2 },
+  { kind = "lens_emerald", count = 2 },
+  { kind = "amplifier", count = 3 },
+  { kind = "prism", count = 3 },
+  { kind = "sunstone", count = 2 },
 }
 
 function cards.new_deck(rng)
   rng = rng or math.random
   local deck = {}
-  for kind, count in pairs(DECK_RECIPE) do
-    for _ = 1, count do
-      deck[#deck + 1] = kind
+  for _, entry in ipairs(DECK_RECIPE) do
+    for _ = 1, entry.count do
+      deck[#deck + 1] = entry.kind
     end
   end
   for i = #deck, 2, -1 do
@@ -90,8 +92,8 @@ end
 
 function cards.deck_size()
   local total = 0
-  for _, count in pairs(DECK_RECIPE) do
-    total = total + count
+  for _, entry in ipairs(DECK_RECIPE) do
+    total = total + entry.count
   end
   return total
 end
